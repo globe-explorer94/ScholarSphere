@@ -86,12 +86,3 @@ export interface Presence {
   lastActive: string;
 }
 
-export interface Exam {
-  id: string;
-  title: string;
-  date: string; // ISO string
-  sphereId: string;
-  ownerId: string;
-  createdAt: string;
-  studyPlan?: string; // AI generated markdown
-}

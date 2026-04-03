@@ -101,20 +101,6 @@
         "lastActive": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "sphereId", "lastActive"]
-    },
-    "Exam": {
-      "title": "Exam",
-      "description": "An upcoming exam with a countdown and study plan.",
-      "type": "object",
-      "properties": {
-        "title": { "type": "string" },
-        "date": { "type": "string", "format": "date-time" },
-        "sphereId": { "type": "string" },
-        "ownerId": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "studyPlan": { "type": "string" }
-      },
-      "required": ["title", "date", "ownerId", "sphereId"]
     }
   },
   "firestore": {
@@ -145,10 +131,6 @@
     "/presence/{presenceId}": {
       "schema": "Presence",
       "description": "User presence tracking."
-    },
-    "/exams/{examId}": {
-      "schema": "Exam",
-      "description": "Upcoming exams and study plans."
     }
   }
 }

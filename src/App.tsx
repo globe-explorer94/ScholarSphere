@@ -61,7 +61,7 @@ import {
 } from 'firebase/firestore';
 import { GoogleGenAI } from "@google/genai";
 import { auth, db } from './firebase';
-import { DocType, Document, ResearchItem, UserProfile, Sphere, GoogleWorkspaceLink, ChatMessage, Task, Presence, Exam } from './types';
+import { DocType, Document, ResearchItem, UserProfile, Sphere, GoogleWorkspaceLink, ChatMessage, Task, Presence } from './types';
 import ReactMarkdown from 'react-markdown';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -421,68 +421,6 @@ const TaskCard = ({ task, onStatusChange, onDelete }: { task: Task, onStatusChan
   </div>
 );
 
-const ExamCard = ({ exam, onGenerate, onDelete }: { exam: Exam, onGenerate: (id: string) => void, onDelete: (id: string) => void }) => {
-  const daysLeft = Math.ceil((new Date(exam.date).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
-  const isUrgent = daysLeft <= 7;
-  
-  return (
-    <div className={cn(
-      "p-6 bg-white dark:bg-slate-800 rounded-2xl border transition-all group relative overflow-hidden",
-      isUrgent ? "border-rose-200 dark:border-rose-900 shadow-rose-50 dark:shadow-rose-950/20" : "border-slate-200 dark:border-slate-700 shadow-sm"
-    )}>
-      {isUrgent && <div className="absolute top-0 right-0 w-20 h-20 bg-rose-500/10 rounded-full -mr-10 -mt-10" />}
-      
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <div className={cn(
-            "p-2 rounded-lg",
-            isUrgent ? "bg-rose-100 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400" : "bg-indigo-100 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400"
-          )}>
-            <Calendar className="w-5 h-5" />
-          </div>
-          <div>
-            <h4 className="font-bold text-slate-900 dark:text-slate-100">{exam.title}</h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{new Date(exam.date).toLocaleDateString()}</p>
-          </div>
-        </div>
-        <button onClick={() => onDelete(exam.id)} className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-400 hover:text-red-500 rounded-md transition-all">
-          <Trash2 className="w-4 h-4" />
-        </button>
-      </div>
-      
-      <div className="flex items-center justify-between mb-6">
-        <div className="text-center flex-1">
-          <p className="text-3xl font-black text-slate-900 dark:text-slate-100">{daysLeft}</p>
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Days Left</p>
-        </div>
-        <div className="w-px h-8 bg-slate-100 dark:bg-slate-700" />
-        <div className="text-center flex-1">
-          <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
-            {isUrgent ? "CRITICAL" : "PREPARING"}
-          </p>
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Status</p>
-        </div>
-      </div>
-      
-      <button 
-        onClick={() => onGenerate(exam.id)}
-        className="w-full py-2.5 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 font-bold text-xs rounded-xl hover:bg-indigo-600 hover:text-white transition-all flex items-center justify-center gap-2"
-      >
-        <Sparkles className="w-3.5 h-3.5" />
-        {exam.studyPlan ? "Update Study Plan" : "Generate Study Plan"}
-      </button>
-      
-      {exam.studyPlan && (
-        <div className="mt-4 p-4 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-100 dark:border-slate-800 max-h-40 overflow-y-auto">
-          <div className="prose prose-xs dark:prose-invert">
-            <ReactMarkdown>{exam.studyPlan}</ReactMarkdown>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
 const EmailEditor = ({ doc: emailDoc, onUpdate }: { doc: Document, onUpdate: (updates: any) => void }) => {
   return (
     <div className="flex flex-col h-full gap-4">
@@ -642,7 +580,7 @@ const CalendarView = ({ tasks }: { tasks: Task[] }) => {
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'docs' | 'slides' | 'sheets' | 'research' | 'notes' | 'emails' | 'workspace' | 'chat' | 'tasks' | 'calendar' | 'exams'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'docs' | 'slides' | 'sheets' | 'research' | 'notes' | 'emails' | 'workspace' | 'chat' | 'tasks' | 'calendar'>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [aiSidebarOpen, setAiSidebarOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(() => {
@@ -662,7 +600,6 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [allTasks, setAllTasks] = useState<Task[]>([]);
   const [activeUsers, setActiveUsers] = useState<Presence[]>([]);
-  const [exams, setExams] = useState<Exam[]>([]);
   const [selectedDoc, setSelectedDoc] = useState<Document | null>(null);
 
   const [aiLoading, setAiLoading] = useState(false);
@@ -682,8 +619,6 @@ export default function App() {
   const [newWorkspaceLink, setNewWorkspaceLink] = useState({ title: '', url: '', type: 'doc' as 'doc' | 'sheet' | 'slide' });
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [newTask, setNewTask] = useState({ title: '', description: '', priority: 'medium' as 'low' | 'medium' | 'high', assignedTo: '', dueDate: '' });
-  const [isExamModalOpen, setIsExamModalOpen] = useState(false);
-  const [newExam, setNewExam] = useState({ title: '', date: '', sphereId: '' });
   const [errorModal, setErrorModal] = useState<{ title: string, message: string } | null>(null);
 
   useEffect(() => {
@@ -824,75 +759,6 @@ export default function App() {
     return unsubAllTasks;
   }, [user, spheres]);
 
-  // Exams Listener
-  useEffect(() => {
-    if (!user) return;
-    const q = query(collection(db, 'exams'), where('ownerId', '==', user.uid), orderBy('date', 'asc'));
-    const unsub = onSnapshot(q, (snapshot) => {
-      setExams(snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Exam)));
-    }, (e) => handleFirestoreError(e, OperationType.LIST, 'exams'));
-    return unsub;
-  }, [user]);
-
-  const generateStudyPlan = async (examId: string) => {
-    const exam = exams.find(e => e.id === examId);
-    if (!exam) return;
-    
-    setAiLoading(true);
-    try {
-      const sphere = spheres.find(s => s.id === exam.sphereId);
-      const sphereDocs = documents.filter(d => d.sphereId === exam.sphereId);
-      const sphereResearch = research.filter(r => r.sphereId === exam.sphereId);
-      
-      const context = `
-        Exam: ${exam.title}
-        Date: ${new Date(exam.date).toLocaleDateString()}
-        Sphere: ${sphere?.name}
-        Documents: ${sphereDocs.map(d => d.title).join(', ')}
-        Research: ${sphereResearch.map(r => r.title).join(', ')}
-      `;
-      
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: `Generate a structured study plan for the following exam. Consider the available documents and research as study materials.
-        ${context}
-        
-        Provide a day-by-day plan leading up to the exam date. Format as Markdown.`,
-      });
-      
-      const plan = response.text;
-      await updateDoc(doc(db, 'exams', examId), { studyPlan: plan });
-    } catch (e) {
-      console.error("Failed to generate study plan", e);
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
-  const addExam = async () => {
-    if (!user || !newExam.title || !newExam.date || !newExam.sphereId) return;
-    try {
-      await addDoc(collection(db, 'exams'), {
-        ...newExam,
-        ownerId: user.uid,
-        createdAt: new Date().toISOString()
-      });
-      setIsExamModalOpen(false);
-      setNewExam({ title: '', date: '', sphereId: '' });
-    } catch (e) {
-      handleFirestoreError(e, OperationType.CREATE, 'exams');
-    }
-  };
-
-  const deleteExam = async (id: string) => {
-    try {
-      await deleteDoc(doc(db, 'exams', id));
-    } catch (e) {
-      handleFirestoreError(e, OperationType.DELETE, 'exams');
-    }
-  };
-
   useEffect(() => {
     if (!user || !activeSphereId) {
       setDocuments([]);
@@ -1028,10 +894,23 @@ export default function App() {
   };
 
   const summarizeTeamChat = async () => {
-    if (!user || !activeSphereId || teamMessages.length === 0) return;
+    if (!user || !activeSphereId) return;
+    if (teamMessages.length === 0) {
+      setErrorModal({
+        title: "No Messages",
+        message: "There are no messages in this sphere to summarize yet."
+      });
+      return;
+    }
+
     setAiLoading(true);
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+      const apiKey = process.env.GEMINI_API_KEY || (import.meta as any).env?.VITE_GEMINI_API_KEY;
+      if (!apiKey) {
+        throw new Error("Gemini API key is not configured. Please check your environment variables.");
+      }
+
+      const ai = new GoogleGenAI({ apiKey });
       const chatText = teamMessages.map(m => `${m.senderName}: ${m.text}`).join('\n');
       const response = await ai.models.generateContent({
         model: "gemini-3-flash-preview",
@@ -1047,9 +926,15 @@ export default function App() {
           createdAt: new Date().toISOString(),
           isAi: true
         });
+      } else {
+        throw new Error("The AI returned an empty response.");
       }
     } catch (e) {
       console.error(e);
+      setErrorModal({
+        title: "Summarization Failed",
+        message: e instanceof Error ? e.message : "An unexpected error occurred while summarizing the chat."
+      });
     } finally {
       setAiLoading(false);
     }
@@ -1420,13 +1305,6 @@ export default function App() {
             label="Unified Calendar" 
             active={activeTab === 'calendar'} 
             onClick={() => { setActiveTab('calendar'); setSelectedDoc(null); }} 
-            collapsed={sidebarCollapsed}
-          />
-          <SidebarItem 
-            icon={Clock} 
-            label="Study Planner" 
-            active={activeTab === 'exams'} 
-            onClick={() => { setActiveTab('exams'); setSelectedDoc(null); }} 
             collapsed={sidebarCollapsed}
           />
         </nav>
@@ -1845,8 +1723,7 @@ export default function App() {
                       </div>
                       <button 
                         onClick={summarizeTeamChat}
-                        disabled={aiLoading || teamMessages.length === 0}
-                        className="flex items-center px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 rounded-lg text-xs font-medium hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-200 dark:hover:border-indigo-500 transition-all disabled:opacity-50"
+                        className="flex items-center px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 rounded-lg text-xs font-medium hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-200 dark:hover:border-indigo-500 transition-all"
                       >
                         {aiLoading ? <Loader2 className="w-3 h-3 mr-2 animate-spin" /> : <Sparkles className="w-3 h-3 mr-2 text-indigo-500 dark:text-indigo-400" />}
                         Summarize Chat
@@ -2009,54 +1886,6 @@ export default function App() {
                   </div>
                 )}
 
-                {activeTab === 'exams' && (
-                  <div className="space-y-8">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg text-indigo-600 dark:text-indigo-400">
-                          <Clock className="w-6 h-6" />
-                        </div>
-                        <div>
-                          <h3 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Exam Countdown & Study Planner</h3>
-                          <p className="text-sm text-slate-500 dark:text-slate-400">Stay ahead of your deadlines with AI-generated study schedules.</p>
-                        </div>
-                      </div>
-                      <button 
-                        onClick={() => setIsExamModalOpen(true)}
-                        className="flex items-center px-4 py-2 bg-indigo-600 text-white rounded-lg shadow-sm hover:bg-indigo-700 transition-colors"
-                      >
-                        <Plus className="w-4 h-4 mr-2" /> Add Exam
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {exams.map(exam => (
-                        <ExamCard 
-                          key={exam.id} 
-                          exam={exam} 
-                          onGenerate={generateStudyPlan} 
-                          onDelete={deleteExam} 
-                        />
-                      ))}
-                    </div>
-
-                    {exams.length === 0 && (
-                      <div className="text-center py-20 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
-                        <div className="w-16 h-16 bg-slate-50 dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4">
-                          <Calendar className="w-8 h-8 text-slate-300 dark:text-slate-600" />
-                        </div>
-                        <h4 className="text-lg font-semibold text-slate-900 dark:text-slate-100">No Upcoming Exams</h4>
-                        <p className="text-slate-500 dark:text-slate-400 max-w-xs mx-auto mt-1 mb-6">Add your exam dates to start tracking countdowns and generating study plans.</p>
-                        <button 
-                          onClick={() => setIsExamModalOpen(true)}
-                          className="inline-flex items-center px-4 py-2 bg-indigo-600 text-white rounded-lg shadow-sm hover:bg-indigo-700 transition-colors"
-                        >
-                          <Plus className="w-4 h-4 mr-2" /> Add Your First Exam
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
               </motion.div>
             )}
           </AnimatePresence>
@@ -2357,55 +2186,6 @@ export default function App() {
             className="w-full py-2 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
           >
             Create Task
-          </button>
-        </div>
-      </Modal>
-
-      <Modal 
-        isOpen={isExamModalOpen} 
-        onClose={() => setIsExamModalOpen(false)} 
-        title="Add Upcoming Exam"
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Exam Title</label>
-            <input 
-              type="text"
-              value={newExam.title}
-              onChange={(e) => setNewExam({ ...newExam, title: e.target.value })}
-              className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none"
-              placeholder="e.g. Midterm: Intro to Psychology"
-              autoFocus
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Exam Date & Time</label>
-            <input 
-              type="datetime-local"
-              value={newExam.date}
-              onChange={(e) => setNewExam({ ...newExam, date: e.target.value })}
-              className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Related Sphere</label>
-            <select 
-              value={newExam.sphereId}
-              onChange={(e) => setNewExam({ ...newExam, sphereId: e.target.value })}
-              className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
-            >
-              <option value="">Select a Sphere</option>
-              {spheres.map(s => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-            </select>
-          </div>
-          <button 
-            onClick={addExam}
-            disabled={!newExam.title || !newExam.date || !newExam.sphereId}
-            className="w-full py-2 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-          >
-            Add Exam
           </button>
         </div>
       </Modal>

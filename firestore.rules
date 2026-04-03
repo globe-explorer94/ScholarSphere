@@ -112,7 +112,7 @@ service cloud.firestore {
     }
 
     function isValidDateString(dateStr) {
-      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?.*Z?$");
     }
 
     // ===============================================================
@@ -178,14 +178,6 @@ service cloud.firestore {
              isValidDateString(data.lastActive);
     }
 
-    function isValidExam(data) {
-      return data.keys().hasAll(['title', 'date', 'ownerId', 'sphereId']) &&
-             data.title is string && data.title.size() > 0 && data.title.size() < 255 &&
-             isValidDateString(data.date) &&
-             data.ownerId == request.auth.uid &&
-             data.sphereId is string;
-    }
-
     // ===============================================================
     // Rules
     // ===============================================================
@@ -242,13 +234,6 @@ service cloud.firestore {
       allow create: if isAuthenticated() && isSphereMember(request.resource.data.sphereId) && isValidPresence(request.resource.data);
       allow update: if isAuthenticated() && isSphereMember(resource.data.sphereId) && isValidPresence(request.resource.data);
       allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
-    }
-
-    match /exams/{examId} {
-      allow read: if isAuthenticated() && (resource == null || isSphereMember(resource.data.sphereId));
-      allow create: if isAuthenticated() && isSphereMember(request.resource.data.sphereId) && isValidExam(request.resource.data);
-      allow update: if isAuthenticated() && isSphereMember(resource.data.sphereId) && isValidExam(request.resource.data);
-      allow delete: if isAuthenticated() && isSphereMember(resource.data.sphereId);
     }
 
     match /{path=**} {
