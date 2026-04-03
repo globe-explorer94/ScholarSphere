@@ -1,0 +1,258 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid}
+// Fields:
+//   - uid: string (required)
+//   - email: string (required, email)
+//   - displayName: string
+//   - photoURL: string
+//   - createdAt: string (date-time)
+//
+// Collection: spheres
+// Document ID: {sphereId}
+// Fields:
+//   - name: string (required)
+//   - description: string
+//   - ownerId: string (required)
+//   - color: string
+//   - createdAt: string (date-time)
+//
+// Collection: documents
+// Document ID: {docId}
+// Fields:
+//   - title: string (required)
+//   - type: string (required, enum: doc, sheet, slide, note, email)
+//   - content: string
+//   - sphereId: string (required)
+//   - ownerId: string (required)
+//   - updatedAt: string (date-time)
+//   - createdAt: string (date-time)
+//   - metadata: map
+//
+// Collection: research
+// Document ID: {researchId}
+// Fields:
+//   - title: string (required)
+//   - url: string
+//   - snippet: string
+//   - sphereId: string (required)
+//   - ownerId: string (required)
+//   - createdAt: string (date-time)
+//
+// Collection: workspaceLinks
+// Document ID: {linkId}
+// Fields:
+//   - title: string (required)
+//   - url: string (required)
+//   - type: string (required, enum: doc, sheet, slide)
+//   - sphereId: string (required)
+//   - ownerId: string (required)
+//   - createdAt: string (date-time)
+//
+// Collection: chatMessages
+// Document ID: {messageId}
+// Fields:
+//   - sphereId: string (required)
+//   - senderId: string (required)
+//   - senderName: string (required)
+//   - senderPhoto: string
+//   - text: string (required)
+//   - createdAt: string (date-time)
+//   - isAi: bool
+//
+// Collection: tasks
+// Document ID: {taskId}
+// Fields:
+//   - title: string (required)
+//   - description: string
+//   - status: string (required, enum: todo, in-progress, done)
+//   - priority: string (required, enum: low, medium, high)
+//   - sphereId: string (required)
+//   - ownerId: string (required)
+//   - assignedTo: string (email)
+//   - dueDate: string (date)
+//   - createdAt: string (date-time)
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.ownerId;
+    }
+
+    function isSphereMember(sphereId) {
+      let sphere = get(/databases/$(database)/documents/spheres/$(sphereId)).data;
+      return isAuthenticated() && (sphere.ownerId == request.auth.uid || request.auth.token.email in sphere.collaborators);
+    }
+
+    function isSphereOwner(sphereId) {
+      let sphere = get(/databases/$(database)/documents/spheres/$(sphereId)).data;
+      return isAuthenticated() && sphere.ownerId == request.auth.uid;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email);
+    }
+
+    function isValidSphere(data) {
+      return data.keys().hasAll(['name', 'ownerId']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.ownerId == request.auth.uid;
+    }
+
+    function isValidDocument(data) {
+      return data.keys().hasAll(['title', 'type', 'ownerId', 'sphereId']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 255 &&
+             data.type in ['doc', 'sheet', 'slide', 'note', 'email'] &&
+             data.ownerId == request.auth.uid &&
+             data.sphereId is string;
+    }
+
+    function isValidResearch(data) {
+      return data.keys().hasAll(['title', 'ownerId', 'sphereId']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 255 &&
+             data.ownerId == request.auth.uid &&
+             data.sphereId is string;
+    }
+
+    function isValidWorkspaceLink(data) {
+      return data.keys().hasAll(['title', 'url', 'type', 'ownerId', 'sphereId']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 255 &&
+             data.url is string && data.url.size() > 0 &&
+             data.type in ['doc', 'sheet', 'slide'] &&
+             data.ownerId == request.auth.uid &&
+             data.sphereId is string;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['sphereId', 'senderId', 'text']) &&
+             data.sphereId is string &&
+             data.senderId == request.auth.uid &&
+             data.text is string && data.text.size() > 0 && data.text.size() < 5000;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['title', 'status', 'priority', 'ownerId', 'sphereId']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 255 &&
+             data.status in ['todo', 'in-progress', 'done'] &&
+             data.priority in ['low', 'medium', 'high'] &&
+             data.ownerId == request.auth.uid &&
+             data.sphereId is string;
+    }
+
+    function isValidPresence(data) {
+      return data.keys().hasAll(['userId', 'sphereId', 'lastActive']) &&
+             data.userId == request.auth.uid &&
+             data.sphereId is string &&
+             isValidDateString(data.lastActive);
+    }
+
+    function isValidExam(data) {
+      return data.keys().hasAll(['title', 'date', 'ownerId', 'sphereId']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 255 &&
+             isValidDateString(data.date) &&
+             data.ownerId == request.auth.uid &&
+             data.sphereId is string;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+    }
+
+    match /spheres/{sphereId} {
+      allow read: if isAuthenticated() && (resource == null || resource.data.ownerId == request.auth.uid || request.auth.token.email in resource.data.collaborators);
+      allow create: if isAuthenticated() && isValidSphere(request.resource.data);
+      allow update: if isAuthenticated() && (resource.data.ownerId == request.auth.uid || request.auth.token.email in resource.data.collaborators) && isValidSphere(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /documents/{docId} {
+      allow read: if isAuthenticated() && (resource == null || isSphereMember(resource.data.sphereId));
+      allow create: if isAuthenticated() && isSphereMember(request.resource.data.sphereId) && isValidDocument(request.resource.data);
+      allow update: if isAuthenticated() && isSphereMember(resource.data.sphereId) && isValidDocument(request.resource.data);
+      allow delete: if isAuthenticated() && isSphereMember(resource.data.sphereId);
+    }
+
+    match /research/{researchId} {
+      allow read: if isAuthenticated() && (resource == null || isSphereMember(resource.data.sphereId));
+      allow create: if isAuthenticated() && isSphereMember(request.resource.data.sphereId) && isValidResearch(request.resource.data);
+      allow update: if isAuthenticated() && isSphereMember(resource.data.sphereId) && isValidResearch(request.resource.data);
+      allow delete: if isAuthenticated() && isSphereMember(resource.data.sphereId);
+    }
+
+    match /workspaceLinks/{linkId} {
+      allow read: if isAuthenticated() && (resource == null || isSphereMember(resource.data.sphereId));
+      allow create: if isAuthenticated() && isSphereMember(request.resource.data.sphereId) && isValidWorkspaceLink(request.resource.data);
+      allow update: if isAuthenticated() && isSphereMember(resource.data.sphereId) && isValidWorkspaceLink(request.resource.data);
+      allow delete: if isAuthenticated() && isSphereMember(resource.data.sphereId);
+    }
+
+    match /chatMessages/{messageId} {
+      allow read: if isAuthenticated() && isSphereMember(resource.data.sphereId);
+      allow create: if isAuthenticated() && isSphereMember(request.resource.data.sphereId) && isValidChatMessage(request.resource.data);
+      allow delete: if isAuthenticated() && (resource.data.senderId == request.auth.uid || isSphereOwner(resource.data.sphereId));
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isAuthenticated() && (resource == null || isSphereMember(resource.data.sphereId));
+      allow create: if isAuthenticated() && isSphereMember(request.resource.data.sphereId) && isValidTask(request.resource.data);
+      allow update: if isAuthenticated() && isSphereMember(resource.data.sphereId) && isValidTask(request.resource.data);
+      allow delete: if isAuthenticated() && isSphereMember(resource.data.sphereId);
+    }
+
+    match /presence/{presenceId} {
+      allow read: if isAuthenticated() && isSphereMember(resource.data.sphereId);
+      allow create: if isAuthenticated() && isSphereMember(request.resource.data.sphereId) && isValidPresence(request.resource.data);
+      allow update: if isAuthenticated() && isSphereMember(resource.data.sphereId) && isValidPresence(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    match /exams/{examId} {
+      allow read: if isAuthenticated() && (resource == null || isSphereMember(resource.data.sphereId));
+      allow create: if isAuthenticated() && isSphereMember(request.resource.data.sphereId) && isValidExam(request.resource.data);
+      allow update: if isAuthenticated() && isSphereMember(resource.data.sphereId) && isValidExam(request.resource.data);
+      allow delete: if isAuthenticated() && isSphereMember(resource.data.sphereId);
+    }
+
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

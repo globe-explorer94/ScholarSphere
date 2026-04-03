@@ -1,0 +1,154 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile information.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Sphere": {
+      "title": "Sphere",
+      "description": "A project or 'sphere' of work.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "collaborators": { "type": "array", "items": { "type": "string" } },
+        "color": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerId"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A message in the team chat.",
+      "type": "object",
+      "properties": {
+        "sphereId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderPhoto": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "isAi": { "type": "boolean" }
+      },
+      "required": ["sphereId", "senderId", "text"]
+    },
+    "Document": {
+      "title": "Document",
+      "description": "A document, spreadsheet, or slideshow.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "type": { "type": "string", "enum": ["doc", "sheet", "slide", "note", "email"] },
+        "content": { "type": "string" },
+        "sphereId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "metadata": { "type": "object" }
+      },
+      "required": ["title", "type", "ownerId", "sphereId"]
+    },
+    "ResearchItem": {
+      "title": "ResearchItem",
+      "description": "A snippet of research, link, or note.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "snippet": { "type": "string" },
+        "sphereId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "ownerId", "sphereId"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "A task in a sphere's task board.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["todo", "in-progress", "done"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "sphereId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "assignedTo": { "type": "string", "format": "email" },
+        "dueDate": { "type": "string", "format": "date" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "status", "priority", "ownerId", "sphereId"]
+    },
+    "Presence": {
+      "title": "Presence",
+      "description": "Real-time presence information for users in a sphere.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sphereId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "lastActive": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sphereId", "lastActive"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "An upcoming exam with a countdown and study plan.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "sphereId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "studyPlan": { "type": "string" }
+      },
+      "required": ["title", "date", "ownerId", "sphereId"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "UserProfile",
+      "description": "User profiles."
+    },
+    "/spheres/{sphereId}": {
+      "schema": "Sphere",
+      "description": "User projects."
+    },
+    "/documents/{docId}": {
+      "schema": "Document",
+      "description": "User documents."
+    },
+    "/research/{researchId}": {
+      "schema": "ResearchItem",
+      "description": "Research snippets."
+    },
+    "/chatMessages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Team chat messages."
+    },
+    "/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Sphere tasks."
+    },
+    "/presence/{presenceId}": {
+      "schema": "Presence",
+      "description": "User presence tracking."
+    },
+    "/exams/{examId}": {
+      "schema": "Exam",
+      "description": "Upcoming exams and study plans."
+    }
+  }
+}
